@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Трекер задач команды</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --surface: #ffffff;
+    --surface-secondary: #f3f1ea;
+    --border: #e5e3da;
+    --border-strong: #d3d1c7;
+    --text: #2c2c2a;
+    --text-secondary: #5f5e5a;
+    --text-tertiary: #888780;
+    --danger: #A32D2D;
+    --danger-bg: #FCEBEB;
+    --warning: #854F0B;
+    --warning-bg: #FAEEDA;
+    --success: #0F6E56;
+    --success-bg: #E1F5EE;
+    --info: #185FA5;
+    --info-bg: #E6F1FB;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 1.5rem; flex-wrap: wrap;
+  }
+  .title { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  .subtitle { font-size: 13px; color: var(--text-secondary); }
+  .btn {
+    background: var(--surface); border: 0.5px solid var(--border-strong);
+    color: var(--text); padding: 8px 14px; border-radius: var(--radius-md);
+    font-size: 13px; cursor: pointer; transition: background 0.15s;
+    font-family: inherit;
+  }
+  .btn:hover { background: var(--surface-secondary); }
+  .btn:active { transform: scale(0.98); }
+  .btn.active { background: var(--info-bg); color: var(--info); border-color: var(--info); }
+  .btn-primary { background: var(--text); color: white; border-color: var(--text); }
+  .btn-primary:hover { background: #444441; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .stat-card { background: var(--surface-secondary); border-radius: var(--radius-md); padding: 14px 16px; }
+  .stat-label { font-size: 12px; color: var(--text-secondary); }
+  .stat-value { font-size: 22px; font-weight: 500; margin-top: 2px; }
+
+  .weekly {
+    background: var(--surface-secondary); border-radius: var(--radius-lg);
+    padding: 16px 20px; margin-bottom: 1.5rem;
+  }
+  .weekly-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .weekly-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
+  .weekly-range { font-size: 12px; color: var(--text-secondary); font-weight: 400; }
+  .weekly-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 0.5px solid var(--border); }
+  .weekly-item:first-child { border-top: none; }
+  .weekly-bullet { color: var(--success); flex-shrink: 0; margin-top: 2px; font-size: 14px; }
+  .weekly-content { flex: 1; min-width: 0; }
+  .weekly-name { font-size: 13px; font-weight: 500; }
+  .weekly-goal { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .weekly-owner { font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+
+  .filters { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 0.85rem; align-items: center; }
+  .filter-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .filter-label { font-size: 12px; color: var(--text-secondary); }
+  .btn-small { padding: 4px 10px; font-size: 12px; }
+
+  .table-wrap { overflow-x: auto; border: 0.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--surface-secondary); padding: 10px 12px; font-weight: 500; font-size: 12px; color: var(--text-secondary); text-align: left; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { background: var(--border); }
+  td { padding: 12px; vertical-align: top; border-top: 0.5px solid var(--border); word-wrap: break-word; }
+  td.task-name { font-weight: 500; }
+  td.goal { color: var(--text-secondary); }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; margin-right: 6px; vertical-align: middle; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: var(--radius-md); white-space: nowrap; display: inline-block; }
+  .date-overdue { color: var(--danger); font-weight: 500; }
+  .date-soon { color: var(--warning); font-weight: 500; }
+  .date-hint { font-size: 11px; margin-top: 2px; }
+
+  .loading, .error, .empty {
+    text-align: center; padding: 3rem 1rem; color: var(--text-tertiary); font-size: 14px;
+  }
+  .error { color: var(--danger); }
+
+  .footer { margin-top: 1rem; font-size: 12px; color: var(--text-tertiary); display: flex; align-items: center; gap: 8px; }
+  .last-updated { font-size: 11px; color: var(--text-tertiary); }
+
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1 class="title">Трекер задач команды</h1>
+      <div class="subtitle">Зоя, Наташа, Аня <span class="last-updated" id="last-updated"></span></div>
+    </div>
+    <button class="btn btn-primary" onclick="loadData()">↻ Обновить</button>
+  </div>
+
+  <div class="weekly" id="weekly-block" style="display:none;">
+    <div class="weekly-header">
+      <div class="weekly-title">
+        🏆 Итоги недели <span class="weekly-range" id="week-range"></span>
+      </div>
+      <button class="btn btn-small" onclick="copyWeekly()" id="copy-btn">Скопировать для отчёта</button>
+    </div>
+    <div id="weekly-list"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><div class="stat-label">Всего</div><div class="stat-value" id="stat-total">—</div></div>
+    <div class="stat-card"><div class="stat-label">В работе</div><div class="stat-value" id="stat-progress">—</div></div>
+    <div class="stat-card"><div class="stat-label">Просрочено</div><div class="stat-value" id="stat-overdue" style="color:var(--danger);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Готово</div><div class="stat-value" id="stat-done" style="color:var(--success);">—</div></div>
+  </div>
+
+  <div class="filters">
+    <div class="filter-group">
+      <span class="filter-label">Статус:</span>
+      <div id="status-filters" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Исполнитель:</span>
+      <div id="owner-filters" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <colgroup>
+        <col style="width:24%"><col style="width:24%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:10%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th data-sort="name">Задача <span class="sort-ind"></span></th>
+          <th>Цель</th>
+          <th data-sort="owner">Исполнитель <span class="sort-ind"></span></th>
+          <th data-sort="status">Статус <span class="sort-ind"></span></th>
+          <th data-sort="deadline">Дедлайн <span class="sort-ind">↑</span></th>
+          <th data-sort="author">От кого <span class="sort-ind"></span></th>
+        </tr>
+      </thead>
+      <tbody id="task-rows">
+        <tr><td colspan="6" class="loading">Загружаю задачи из Google Таблицы…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>💡</span>
+    <span>Данные подтягиваются из Google Таблицы. Жми «Обновить», чтобы получить свежую версию.</span>
+  </div>
+</div>
+
+<script>
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCgUsSdpmsNv7JVhguCV7t1dKHt2yQV_rWf8HRJzXcus3KS6Mi4X_0_jum7En2s-TLykX4dE7ufMhX/pub?gid=665704110&single=true&output=csv";
+
+const statuses = {
+  'Новая':        { key:'new',        bg:'#F1EFE8', text:'#444441', order:1 },
+  'В работе':     { key:'progress',   bg:'#E6F1FB', text:'#0C447C', order:2 },
+  'На проверке':  { key:'review',     bg:'#FAEEDA', text:'#633806', order:3 },
+  'Готово':       { key:'done',       bg:'#E1F5EE', text:'#085041', order:4 },
+  'На паузе':     { key:'paused',     bg:'#FBEAF0', text:'#72243E', order:5 },
+};
+
+const ownerColors = {
+  'Аня':    {bg:'#EEEDFE', text:'#3C3489'},
+  'Зоя':    {bg:'#E1F5EE', text:'#085041'},
+  'Наташа': {bg:'#FAECE7', text:'#712B13'},
+};
+
+let tasks = [];
+let filterStatus = 'all';
+let filterOwner = 'all';
+let sortField = 'deadline';
+let sortDir = 'asc';
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], next = text[i+1];
+    if (inQuotes) {
+      if (c === '"' && next === '"') { field += '"'; i++; }
+      else if (c === '"') { inQuotes = false; }
+      else { field += c; }
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && next === '\n') i++;
+        row.push(field); rows.push(row); row = []; field = '';
+      } else field += c;
+    }
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c && c.trim()));
+}
+
+function parseDate(s) {
+  if (!s || !s.trim()) return null;
+  s = s.trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2]-1, +m[1]); }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  return `${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+function daysBetween(a, b) {
+  return Math.round((b - a) / (1000*60*60*24));
+}
+
+function getWeekBounds() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const day = today.getDay() || 7;
+  const start = new Date(today);
+  start.setDate(today.getDate() - day + 1);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  end.setHours(23,59,59,999);
+  return { today, start, end };
+}
+
+async function loadData() {
+  const tbody = document.getElementById('task-rows');
+  tbody.innerHTML = '<tr><td colspan="6" class="loading">Загружаю…</td></tr>';
+  try {
+    const res = await fetch(CSV_URL + '&_=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const rows = parseCSV(text);
+    if (rows.length < 1) throw new Error('Таблица пустая');
+    const headers = rows[0].map(h => h.trim().toLowerCase());
+    const col = (name) => headers.findIndex(h => h.includes(name));
+    const idxName     = col('задача');
+    const idxGoal     = col('цель');
+    const idxOwner    = col('исполнитель');
+    const idxStatus   = col('статус');
+    const idxDeadline = col('дедлайн');
+    const idxAuthor   = col('постановщик');
+    const idxClosed   = col('закрытия');
+
+    tasks = rows.slice(1).map((r, i) => ({
+      id: i+1,
+      name:     (r[idxName]     || '').trim(),
+      goal:     (r[idxGoal]     || '').trim(),
+      owner:    (r[idxOwner]    || '').trim(),
+      status:   (r[idxStatus]   || '').trim(),
+      deadline: parseDate(r[idxDeadline]),
+      author:   (r[idxAuthor]   || '').trim(),
+      closedAt: parseDate(r[idxClosed]),
+    })).filter(t => t.name);
+
+    document.getElementById('last-updated').textContent = '· обновлено ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+    render();
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="6" class="error">Не удалось загрузить таблицу: ${e.message}<br><br>Проверь, что таблица опубликована (Файл → Поделиться → Опубликовать в интернете).</td></tr>`;
+  }
+}
+
+function renderFilters() {
+  const sBox = document.getElementById('status-filters');
+  const oBox = document.getElementById('owner-filters');
+  const mk = (label, value, current, group) => {
+    const active = current === value ? ' active' : '';
+    return `<button class="btn btn-small${active}" data-group="${group}" data-value="${value}">${label}</button>`;
+  };
+  sBox.innerHTML = mk('Все', 'all', filterStatus, 'status') +
+    Object.keys(statuses).map(k => mk(k, k, filterStatus, 'status')).join('');
+  const owners = [...new Set(tasks.map(t => t.owner).filter(Boolean))].sort();
+  oBox.innerHTML = mk('Все', 'all', filterOwner, 'owner') +
+    owners.map(o => mk(o, o, filterOwner, 'owner')).join('');
+  document.querySelectorAll('[data-group]').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.dataset.group === 'status') filterStatus = btn.dataset.value;
+      else filterOwner = btn.dataset.value;
+      render();
+    };
+  });
+}
+
+function renderWeekly() {
+  const { start, end } = getWeekBounds();
+  const weekly = tasks.filter(t => t.status === 'Готово' && t.closedAt && t.closedAt >= start && t.closedAt <= end);
+  const block = document.getElementById('weekly-block');
+  if (weekly.length === 0) {
+    block.style.display = 'none';
+    return;
+  }
+  block.style.display = 'block';
+  document.getElementById('week-range').textContent = `${formatDate(start)} – ${formatDate(end)}`;
+  document.getElementById('weekly-list').innerHTML = weekly.map(t => {
+    const oc = ownerColors[t.owner] || {bg:'#F1EFE8', text:'#444441'};
+    return `<div class="weekly-item">
+      <span class="weekly-bullet">✓</span>
+      <div class="weekly-content">
+        <div class="weekly-name">${esc(t.name)}</div>
+        ${t.goal ? `<div class="weekly-goal">${esc(t.goal)}</div>` : ''}
+      </div>
+      <div class="weekly-owner">
+        <span class="avatar" style="background:${oc.bg}; color:${oc.text}">${esc(t.owner[0]||'?')}</span>${esc(t.owner)}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function copyWeekly() {
+  const { start, end } = getWeekBounds();
+  const weekly = tasks.filter(t => t.status === 'Готово' && t.closedAt && t.closedAt >= start && t.closedAt <= end);
+  const range = `${formatDate(start)} – ${formatDate(end)}`;
+  const text = `Итоги недели (${range})\n\n` + weekly.map(t => `• ${t.name}${t.goal ? ` — ${t.goal}` : ''} (${t.owner})`).join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    const orig = btn.textContent;
+    btn.textContent = 'Скопировано ✓';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+function render() {
+  renderFilters();
+  renderWeekly();
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  let filtered = tasks.filter(t =>
+    (filterStatus === 'all' || t.status === filterStatus) &&
+    (filterOwner === 'all' || t.owner === filterOwner)
+  );
+
+  filtered.sort((a, b) => {
+    let av, bv;
+    if (sortField === 'status') { av = (statuses[a.status]||{order:99}).order; bv = (statuses[b.status]||{order:99}).order; }
+    else if (sortField === 'deadline') { av = a.deadline ? a.deadline.getTime() : Infinity; bv = b.deadline ? b.deadline.getTime() : Infinity; }
+    else { av = (a[sortField]||'').toString().toLowerCase(); bv = (b[sortField]||'').toString().toLowerCase(); }
+    if (av < bv) return sortDir === 'asc' ? -1 : 1;
+    if (av > bv) return sortDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  document.getElementById('stat-total').textContent = tasks.length;
+  document.getElementById('stat-progress').textContent = tasks.filter(t => t.status === 'В работе').length;
+  document.getElementById('stat-done').textContent = tasks.filter(t => t.status === 'Готово').length;
+  document.getElementById('stat-overdue').textContent = tasks.filter(t => t.status !== 'Готово' && t.deadline && t.deadline < today).length;
+
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    const ind = th.querySelector('.sort-ind');
+    ind.textContent = th.dataset.sort === sortField ? (sortDir === 'asc' ? '↑' : '↓') : '';
+  });
+
+  const tbody = document.getElementById('task-rows');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">Под эти фильтры задач не нашлось</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(t => {
+    const st = statuses[t.status] || { bg:'#F1EFE8', text:'#444441' };
+    const oc = ownerColors[t.owner] || { bg:'#F1EFE8', text:'#444441' };
+    let dateCell = '';
+    if (t.deadline) {
+      const days = daysBetween(today, t.deadline);
+      const overdue = t.status !== 'Готово' && days < 0;
+      const soon = t.status !== 'Готово' && days >= 0 && days <= 3;
+      const cls = overdue ? 'date-overdue' : soon ? 'date-soon' : '';
+      const hint = overdue ? `просрочено ${Math.abs(days)} дн`
+                 : days === 0 ? 'сегодня'
+                 : days === 1 ? 'завтра'
+                 : days > 0 && days <= 3 ? `через ${days} дн` : '';
+      dateCell = `<div class="${cls}">${formatDate(t.deadline)}</div>${hint ? `<div class="date-hint ${cls}">${hint}</div>` : ''}`;
+    } else {
+      dateCell = '<span style="color:var(--text-tertiary)">—</span>';
+    }
+    return `<tr>
+      <td class="task-name">${esc(t.name)}</td>
+      <td class="goal">${esc(t.goal)}</td>
+      <td>${t.owner ? `<span class="avatar" style="background:${oc.bg}; color:${oc.text}">${esc(t.owner[0])}</span>${esc(t.owner)}` : '—'}</td>
+      <td><span class="badge" style="background:${st.bg}; color:${st.text}">${esc(t.status)||'—'}</span></td>
+      <td>${dateCell}</td>
+      <td style="color:var(--text-secondary)">${esc(t.author)||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+document.querySelectorAll('th[data-sort]').forEach(th => {
+  th.onclick = () => {
+    const f = th.dataset.sort;
+    if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortField = f; sortDir = 'asc'; }
+    render();
+  };
+});
+
+loadData();
+</script>
+</body>
+</html>
